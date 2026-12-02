@@ -1,0 +1,11 @@
+{
+  "name": "tiktok-drag-wars",
+  "version": "1.0.0",
+  "description": "Interactive TikTok LIVE drag racing game driven by gifts, likes and comments",
+  "main": "server.js",
+  "scripts": { "start": "node server.js" },
+  "dependencies": {
+    "tiktok-live-connector": "^2.0.0",
+    "ws": "^8.18.0"
+  }
+}

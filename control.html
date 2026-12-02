@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>DRAG WARS — Streamer control</title>
+<style>
+  body{margin:0;background:#0b0f1a;color:#fff;font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif;padding:16px;max-width:560px}
+  h1{font-size:22px;margin:0 0 4px} .muted{color:#94a3b8;font-size:14px}
+  .card{background:#111827;border:1px solid #1f2937;border-radius:14px;padding:14px;margin-top:14px}
+  select,input{width:100%;font-size:17px;padding:10px;border-radius:10px;border:1px solid #334155;background:#0f172a;color:#fff;box-sizing:border-box}
+  button{font-size:17px;padding:12px 14px;border-radius:10px;border:0;cursor:pointer;font-weight:700}
+  .row{display:flex;gap:8px;margin-top:10px} .row>*{flex:1}
+  .join{background:#22c55e;color:#04210f} .leave{background:#334155;color:#fff}
+  .opp{display:flex;justify-content:space-between;align-items:center;background:#0f172a;border:1px solid #334155;border-radius:10px;padding:10px;margin-top:8px}
+  .opp button{background:#f59e0b;color:#1f1300;font-size:15px;padding:9px 12px} .opp.sel{border-color:#f59e0b}
+  #status{font-weight:800;color:#fde68a}
+  .tog{display:flex;gap:10px;align-items:center;margin-top:12px;font-size:16px} .tog input{width:22px;height:22px}
+</style></head><body>
+<h1>🎙️ DRAG WARS — Streamer control</h1>
+<div class="muted">Keep this page off-stream (phone or second screen). It talks to the game through the bridge server.</div>
+<div class="card">
+  <div>Status: <span id="status">connecting…</span></div>
+  <div class="muted" id="wins"></div>
+  <div style="margin-top:10px">Your name on screen</div>
+  <div class="row"><input id="name" placeholder="STREAMER 🎙️"><button class="leave" id="setName" style="flex:0 0 auto">Save</button></div>
+  <div style="margin-top:10px">Your car</div>
+  <select id="car"></select>
+  <div class="row"><button class="join" id="join">Join the races</button><button class="leave" id="leave">Leave</button></div>
+  <label class="tog"><input type="checkbox" id="match"> Use a car close to my opponent's (instead of my pick)</label>
+  <label class="tog"><input type="checkbox" id="fair"> Random result — I win or lose 50/50</label>
+</div>
+<div class="card"><b>💬 Talk trash on screen</b><div class="muted">Shows above your car while you race.</div>
+  <div class="row"><input id="say" placeholder="You're going down 😎"><button class="join" id="sayBtn" style="flex:0 0 auto">Say</button></div></div>
+<div class="card"><b>Pick your opponent from NEXT UP</b><div class="muted">Your race starts as soon as the current one ends.</div><div id="queue"></div></div>
+<script>
+const ws = new WebSocket(`ws://${location.host}`); let state = null, carsFilled = false;
+const send = data => ws.readyState === 1 && ws.send(JSON.stringify({ event: 'control', data }));
+ws.onmessage = e => { let m; try { m = JSON.parse(e.data); } catch (x) { return; } if (m.event === 'state') { state = m.data; render(); } };
+ws.onclose = () => { document.getElementById('status').textContent = 'disconnected — is server.js running?'; };
+function render() {
+  const s = state.streamer, sel = document.getElementById('car');
+  if (!carsFilled) { state.cars.forEach(c => { const o = document.createElement('option'); o.value = c.id; o.textContent = `${c.level}. ${c.name}`; sel.appendChild(o); }); carsFilled = true; sel.value = s.car; }
+  document.getElementById('status').textContent = s.racing ? '🏁 RACING NOW' : s.inQueue ? (s.opponent ? 'Opponent picked — you race next ✓' : 'You are in — pick an opponent') : 'Not racing';
+  document.getElementById('match').checked = !!s.match; document.getElementById('fair').checked = !!s.fair;
+  document.getElementById('wins').textContent = `${s.name} • ${s.wins} wins`;
+  const q = document.getElementById('queue'); q.innerHTML = '';
+  if (!state.queue.length) q.innerHTML = '<div class="muted" style="margin-top:8px">Nobody waiting yet — ask chat to send a gift!</div>';
+  state.queue.forEach(x => { const d = document.createElement('div'); d.className = 'opp' + (s.opponent === x.uid ? ' sel' : '');
+    d.innerHTML = `<div><b></b><div class="muted"></div></div>`; d.querySelector('b').textContent = x.name; d.querySelector('.muted').textContent = `${x.car} • ${x.coins} coins`;
+    const b = document.createElement('button'); b.textContent = s.opponent === x.uid ? 'Picked ✓' : 'Race them'; b.disabled = !s.inQueue; b.style.opacity = s.inQueue ? 1 : .4;
+    b.onclick = () => send({ action: 'pick', uid: x.uid }); d.appendChild(b); q.appendChild(d); });
+}
+document.getElementById('car').onchange = e => send({ action: 'car', car: e.target.value });
+document.getElementById('join').onclick = () => send({ action: 'join', car: document.getElementById('car').value });
+document.getElementById('leave').onclick = () => send({ action: 'leave' });
+document.getElementById('match').onchange = e => send({ action: 'match', on: e.target.checked });
+document.getElementById('fair').onchange = e => send({ action: 'fair', on: e.target.checked });
+document.getElementById('sayBtn').onclick = () => { const i = document.getElementById('say'); send({ action: 'say', text: i.value }); i.value = ''; };
+document.getElementById('setName').onclick = () => send({ action: 'name', name: document.getElementById('name').value });
+</script></body></html>
